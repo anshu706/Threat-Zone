@@ -8,7 +8,7 @@ import { RegionSelector } from './components/RegionSelector';
 import { StatusTicker } from './components/StatusTicker';
 import { ComparisonCharts } from './components/ComparisonCharts';
 import { InfoBox } from './components/InfoBox';
-import { resetOnboarding } from './components/OnboardingWizard';
+import { resetOnboarding } from './utils/onboardingStorage';
 import { SiteNavbar } from './components/SiteNavbar';
 import { SiteFooter } from './components/SiteFooter';
 import { PageSection } from './components/PageSection';
@@ -17,8 +17,9 @@ import { CustomCursor } from './components/CustomCursor';
 import { ThreatZoneHeroBanner } from './components/ThreatZoneHeroBanner';
 import { PortfolioDrawerMenu } from './components/PortfolioDrawerMenu';
 import { PinnedProjectShowcase } from './components/PinnedProjectShowcase';
-import type { ShowcaseProject } from './components/PinnedProjectShowcase';
+import type { ShowcaseProject } from './constants/showcase';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { runSimulation } from './utils/physics';
 import { parseScenarioFromUrl } from './utils/exportScenario';
 import { clampFiniteNumber, normalizeWindInputs, SIMULATION_LIMITS } from './utils/security';
@@ -373,17 +374,23 @@ function App() {
                 )}
               </button>
             </div>
-            <RiskMap
-              result={simulationResult}
-              selectedScenario={selectedScenario}
-              selectedRegion={selectedRegion}
-              darkMode={darkMode}
-              onSelectRegion={setSelectedRegion}
-              windDirection={windDirection}
-              windSpeedKph={windSpeed}
-              ambientTemp={ambientTemp}
-              humidity={humidity}
-            />
+            <ErrorBoundary
+              scope="landing-map"
+              fallbackTitle="3D GIS Map could not initialize (WebGL unavailable)"
+              compact
+            >
+              <RiskMap
+                result={simulationResult}
+                selectedScenario={selectedScenario}
+                selectedRegion={selectedRegion}
+                darkMode={darkMode}
+                onSelectRegion={setSelectedRegion}
+                windDirection={windDirection}
+                windSpeedKph={windSpeed}
+                ambientTemp={ambientTemp}
+                humidity={humidity}
+              />
+            </ErrorBoundary>
           </div>
         </PageSection>
 

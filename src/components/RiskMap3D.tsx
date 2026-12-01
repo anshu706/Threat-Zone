@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import type { SimulationResult, ScenarioPreset, IndianRegion } from '../types/physics';
 import { INDIAN_REGIONS, DEFAULT_REGION, formatCoordinates } from '../constants/regions';
+import { getAppConfig } from '../config/env';
 
 /* ─── Types ────────────────────────────────────────────────────────────── */
 export interface MapLayers {
@@ -347,17 +348,16 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
 
   const coords = formatCoordinates(selectedRegion.lat, selectedRegion.lng);
 
-  /* ── Base Map Style (ESRI Satellite or CartoDB Dark) ─────────────── */
+  /* ── Base Map Style (ESRI Satellite or Dark Gray Canvas) ─────────── */
   const mapStyle = useMemo(() => {
+    const config = getAppConfig();
     if (mapTheme === 'satellite') {
       return {
         version: 8 as const,
         sources: {
           'esri-sat': {
             type: 'raster' as const,
-            tiles: [
-              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            ],
+            tiles: [config.satelliteTileUrl],
             tileSize: 256,
             attribution: 'Tiles © Esri',
             maxzoom: 19,
@@ -381,9 +381,7 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
       sources: {
         'esri-dark': {
           type: 'raster' as const,
-          tiles: [
-            'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-          ],
+          tiles: [config.darkTileUrl],
           tileSize: 256,
           attribution: 'Tiles © Esri — HERE, DeLorme, MapmyIndia',
           maxzoom: 16,

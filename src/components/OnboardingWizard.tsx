@@ -15,16 +15,7 @@ import {
 import type { IndianRegion, ScenarioPreset } from '../types/physics';
 import { INDIAN_REGIONS } from '../constants/regions';
 import { SCENARIOS, HYDROCARBONS } from '../constants/data';
-
-const STORAGE_KEY = 'threatzone_onboarded';
-
-export function getOnboardingComplete(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
+import { ONBOARDING_STORAGE_KEY } from '../utils/onboardingStorage';
 
 interface OnboardingWizardProps {
   selectedRegion: IndianRegion;
@@ -75,7 +66,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     if (step < STEPS.length - 1) setStep((s) => s + 1);
     else {
       try {
-        localStorage.setItem(STORAGE_KEY, 'true');
+        localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
       } catch {
         /* ignore */
       }
@@ -93,7 +84,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   const handleSkip = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, 'true');
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
     } catch {
       /* ignore */
     }
@@ -270,12 +261,3 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     </div>
   );
 };
-
-/** Reset onboarding — useful for "Restart tour" in header */
-export function resetOnboarding(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
-}

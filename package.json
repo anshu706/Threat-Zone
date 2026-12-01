@@ -1,14 +1,21 @@
 {
   "name": "threat-zone",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
     "lint": "oxlint",
+    "lint:ci": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
-    "security:check": "npm run lint && npm run build && npm audit --audit-level=high"
+    "security:check": "npm run typecheck && npm run lint:ci && npm run test && npm run build && npm audit --audit-level=high",
+    "docker:build": "docker build -t threat-zone:latest .",
+    "docker:run": "docker run --rm -p 8080:8080 threat-zone:latest"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.0",
@@ -32,12 +39,14 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "^10.5.4",
     "oxlint": "^1.75.0",
     "postcss": "^8.5.26",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
-    "vite": "^8.2.0"
+    "vite": "^8.2.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "fflate": "^0.8.3",

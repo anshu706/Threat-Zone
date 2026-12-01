@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import gsap from 'gsap';
 import type { SimulationResult, ScenarioPreset, IndianRegion } from '../types/physics';
-import { getOverpressureAtDistance, getThermalFluxAtDistance } from '../utils/physics';
+import { getMapHoverMetrics } from '../utils/mapMetrics';
 import { Crosshair, Map as MapIcon, Layers, Radio, Globe } from 'lucide-react';
 import {
   DEFAULT_REGION,
@@ -377,28 +377,3 @@ export const RiskMap: React.FC<RiskMapProps> = ({
     </div>
   );
 };
-
-/** Map hover readout helper for future HUD tooltip at cursor */
-export function getMapHoverMetrics(
-  distanceM: number,
-  result: SimulationResult,
-  isBleve: boolean,
-  fireballDiameter: number,
-  surfaceEmissivePower: number,
-  ambientTemp: number,
-  humidity: number
-) {
-  const bar = getOverpressureAtDistance(distanceM, result.tntMass);
-  const psi = bar * 14.5038;
-  const thermal =
-    isBleve && fireballDiameter > 0
-      ? getThermalFluxAtDistance(
-          distanceM,
-          fireballDiameter,
-          surfaceEmissivePower,
-          ambientTemp,
-          humidity / 100
-        )
-      : 0;
-  return { distanceM, bar, psi, thermal };
-}

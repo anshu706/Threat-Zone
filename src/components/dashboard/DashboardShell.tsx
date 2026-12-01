@@ -3,7 +3,10 @@ import { Sun, Moon, RotateCcw, ArrowLeft } from 'lucide-react';
 import { ControlPanel } from './ControlPanel';
 import { AnalyticsPanel } from './AnalyticsPanel';
 import { ExportBar } from './ExportBar';
+import { SystemHealthModal } from './SystemHealthModal';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { RiskMap3D as RiskMap, type MapLayers } from '../RiskMap3D';
+import { getAppConfig } from '../../config/env';
 import type { ExplosionModel } from './ModelToggle';
 import type { Hydrocarbon, IndianRegion, ScenarioPreset, SimulationResult } from '../../types/physics';
 
@@ -47,6 +50,8 @@ type MobilePanel = 'control' | 'map' | 'analytics';
 export const DashboardShell: React.FC<DashboardShellProps> = (props) => {
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('map');
   const [layers, setLayers] = useState<MapLayers>({ blast: true, thermal: true, fragment: false });
+  const [healthOpen, setHealthOpen] = useState(false);
+  const diagnosticsEnabled = getAppConfig().diagnosticsEnabled;
 
   const toggleLayer = (key: keyof MapLayers) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -73,9 +78,15 @@ export const DashboardShell: React.FC<DashboardShellProps> = (props) => {
             <p className="ids-topbar-tagline">VCE & BLEVE · India Industrial Safety</p>
           </div>
         </div>
-        <span className="ids-live-badge">
+        <button
+          type="button"
+          className="ids-live-badge"
+          onClick={() => diagnosticsEnabled && setHealthOpen(true)}
+          title={diagnosticsEnabled ? 'Open system health & ops diagnostics' : 'Physics engine live'}
+          style={{ cursor: diagnosticsEnabled ? 'pointer' : 'default' }}
+        >
           <span className="ids-live-dot" /> Physics engine live
-        </span>
+        </button>
         <div className="ids-topbar-actions">
           <ExportBar
             result={props.result}
@@ -162,19 +173,25 @@ export const DashboardShell: React.FC<DashboardShellProps> = (props) => {
                 <div className="ids-wind-arrow" style={{ transform: `rotate(${props.windDirection}deg)` }} />
               </div>
             </div>
-            <RiskMap
-              result={props.result}
-              selectedScenario={props.selectedScenario}
-              selectedRegion={props.selectedRegion}
-              darkMode={props.darkMode}
-              onSelectRegion={props.onRegionChange}
-              layers={layers}
-              windDirection={props.windDirection}
-              windSpeedKph={props.windSpeed}
-              ambientTemp={props.ambientTemp}
-              humidity={props.humidity}
-              embedded
-            />
+            <ErrorBoundary
+              scope="dashboard-map"
+              fallbackTitle="3D GIS Map could not initialize (WebGL unavailable)"
+              compact
+            >
+              <RiskMap
+                result={props.result}
+                selectedScenario={props.selectedScenario}
+                selectedRegion={props.selectedRegion}
+                darkMode={props.darkMode}
+                onSelectRegion={props.onRegionChange}
+                layers={layers}
+                windDirection={props.windDirection}
+                windSpeedKph={props.windSpeed}
+                ambientTemp={props.ambientTemp}
+                humidity={props.humidity}
+                embedded
+              />
+            </ErrorBoundary>
           </div>
         </main>
 
@@ -197,6 +214,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = (props) => {
           />
         </aside>
       </div>
+      <SystemHealthModal isOpen={healthOpen} onClose={() => setHealthOpen(false)} />
     </div>
   );
 };

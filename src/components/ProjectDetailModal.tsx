@@ -1,6 +1,6 @@
 import React from 'react';
 import { X, Play } from 'lucide-react';
-import type { ShowcaseProject } from './PinnedProjectShowcase';
+import type { ShowcaseProject } from '../constants/showcase';
 
 interface ProjectDetailModalProps {
   project: ShowcaseProject | null;
