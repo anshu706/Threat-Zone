@@ -34,8 +34,14 @@ export const ThreatZoneHeroBanner: React.FC<ThreatZoneHeroBannerProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // 60FPS Dynamic Blast Wave & Shockwave Particle Simulation
+  // 60FPS Dynamic Blast Wave & Shockwave Particle Simulation (respects reduced motion)
   useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

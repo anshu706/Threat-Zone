@@ -36,5 +36,15 @@ test.describe('Threat Zone end-to-end flows', () => {
     await expect(page.getByText('Saved QRA Scenario Library')).toBeVisible();
     await page.getByRole('button', { name: 'Save current' }).click();
     await expect(page.getByRole('button', { name: 'Load' }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Verify Printable PDF Dossier exists in DOM for window.print()
+    await expect(page.locator('.tz-print-dossier')).toBeAttached();
+
+    // Navigate back to landing page & open Legal/Model Validation modal from footer
+    await page.getByRole('button', { name: 'Back to landing page' }).click();
+    await page.getByRole('button', { name: 'Model Validation' }).click();
+    await expect(page.getByText('Engineering Validation & Legal Compliance')).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { LegalValidationModal } from './LegalValidationModal';
 
 export const SiteFooter: React.FC = () => {
   const [currentTime, setCurrentTime] = useState('');
+  const [legalModalTab, setLegalModalTab] = useState<'validation' | 'legal' | null>(null);
 
   useEffect(() => {
     const updateTime = () => {
@@ -85,12 +87,19 @@ export const SiteFooter: React.FC = () => {
           <li><button type="button" onClick={() => scrollTo('results')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', font: 'inherit' }}>Blast Results</button></li>
           <li><button type="button" onClick={() => scrollTo('charts')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', font: 'inherit' }}>Decay Curves</button></li>
           <li><button type="button" onClick={() => scrollTo('safety')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', font: 'inherit' }}>Safety Protocols</button></li>
+          <li><button type="button" onClick={() => setLegalModalTab('validation')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', font: 'inherit' }}>Model Validation</button></li>
+          <li><button type="button" onClick={() => setLegalModalTab('legal')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', font: 'inherit' }}>Legal &amp; Privacy</button></li>
         </ul>
 
         <div className="dh-footer__copy">
           © {new Date().getFullYear()} THREAT ZONE · OISD-116 / 169 & CCPS MODELING · FOR PRE-PLANNING & TRAINING ONLY (NOT A CERTIFIED QRA REPLACEMENT)
         </div>
       </div>
+      <LegalValidationModal
+        isOpen={legalModalTab !== null}
+        onClose={() => setLegalModalTab(null)}
+        initialTab={legalModalTab ?? 'validation'}
+      />
     </footer>
   );
 };

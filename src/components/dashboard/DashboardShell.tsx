@@ -5,6 +5,7 @@ import { AnalyticsPanel } from './AnalyticsPanel';
 import { ExportBar } from './ExportBar';
 import { SystemHealthModal } from './SystemHealthModal';
 import { ScenarioLibraryModal } from './ScenarioLibraryModal';
+import { PrintableDossier } from './PrintableDossier';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { MapLayers } from '../RiskMap3D';
 import { getAppConfig } from '../../config/env';
@@ -278,6 +279,21 @@ export const DashboardShell: React.FC<DashboardShellProps> = (props) => {
           unitSystem: props.unitSystem,
         }}
         onLoadScenario={props.onLoadSavedScenario}
+      />
+      <PrintableDossier
+        region={props.selectedRegion}
+        scenario={props.selectedScenario}
+        hydrocarbon={props.selectedHydrocarbon}
+        result={props.result}
+        volume={props.volume}
+        fillPercent={props.fillPercent}
+        pressure={props.pressure}
+        temp={props.temp}
+        ambientTemp={props.ambientTemp}
+        humidity={props.humidity}
+        windSpeed={props.windSpeed}
+        windDirection={props.windDirection}
+        unitSystem={props.unitSystem}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, ArrowRight } from 'lucide-react';
 
 export interface DrawerItem {
@@ -35,7 +35,7 @@ const DRAWER_ITEMS: DrawerItem[] = [
     num: '02',
     name: 'BLEVE Fireball Dynamics',
     type: 'scenario',
-    scenarioId: 'sc-1',
+    scenarioId: 'pressurized_sphere_bleve',
     category: 'Pressurized Hydrocarbon Sphere Catastrophe',
     image: '/showcase/bleve.jpg',
     metric: '37.5 kW/m²',
@@ -73,7 +73,7 @@ const DRAWER_ITEMS: DrawerItem[] = [
     num: '05',
     name: 'Vapor Cloud Detonation (VCE)',
     type: 'scenario',
-    scenarioId: 'sc-2',
+    scenarioId: 'underfilled_tank',
     category: 'TNO Multi-Energy Atmospheric Dispersion',
     image: '/showcase/jamnagar.jpg',
     metric: '8.2 PSI',
@@ -94,17 +94,17 @@ const DRAWER_ITEMS: DrawerItem[] = [
     capacity: 'Hydrocracker & CCR Units',
   },
   {
-    id: 'paradip-terminal',
+    id: 'hazira-terminal',
     num: '07',
-    name: 'Paradip Deep-Water Terminal',
+    name: 'Hazira LNG & Petrochemical Hub',
     type: 'facility',
-    regionId: 'paradip',
-    category: 'IOCL · East Coast Energy Corridor',
+    regionId: 'hazira',
+    category: 'ONGC / Shell · West Coast LNG & Gas Hub',
     image: '/showcase/kochi.jpg',
-    metric: '300,000 BPD',
-    metricLabel: 'Crude Import Base',
-    coordinates: '20.31°N 86.61°E',
-    capacity: 'Deepwater Marine Terminals',
+    metric: '5.0 MMTPA',
+    metricLabel: 'LNG Regasification',
+    coordinates: '21.13°N 72.65°E',
+    capacity: 'Cryogenic LNG & Hazira Gas Processing',
   },
 ];
 
@@ -122,6 +122,15 @@ export const PortfolioDrawerMenu: React.FC<PortfolioDrawerMenuProps> = ({
   onSelectScenario,
 }) => {
   const [activeItem, setActiveItem] = useState<DrawerItem>(DRAWER_ITEMS[0]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const handleLaunch = (item: DrawerItem) => {
     if (item.type === 'facility' && item.regionId) {
