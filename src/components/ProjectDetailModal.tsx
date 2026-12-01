@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Play } from 'lucide-react';
 import type { ShowcaseProject } from '../constants/showcase';
 
@@ -13,10 +13,19 @@ export const ProjectDetailModal: React.FC<ProjectDetailModalProps> = ({
   onClose,
   onLaunch,
 }) => {
+  useEffect(() => {
+    if (!project) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [project, onClose]);
+
   if (!project) return null;
 
   return (
-    <div className="dh-modalOverlay active" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="dh-modalOverlay active" onClick={onClose} role="dialog" aria-modal="true" aria-label={project.title}>
       <div className="dh-modal" onClick={(e) => e.stopPropagation()}>
         {/* Close Button */}
         <button

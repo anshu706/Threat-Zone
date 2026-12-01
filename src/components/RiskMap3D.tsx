@@ -12,6 +12,7 @@ import {
   ColumnLayer,
   ScatterplotLayer,
   ArcLayer,
+  PolygonLayer,
 } from '@deck.gl/layers';
 import type { PickingInfo } from '@deck.gl/core';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -29,10 +30,13 @@ import {
   RotateCcw,
   Sun,
   Moon,
+  WifiOff,
 } from 'lucide-react';
 import type { SimulationResult, ScenarioPreset, IndianRegion } from '../types/physics';
 import { INDIAN_REGIONS, DEFAULT_REGION, formatCoordinates } from '../constants/regions';
 import { getAppConfig } from '../config/env';
+import { createWindPlumeCoordinates } from '../utils/gisExport';
+import { normalizeCoordinates } from '../utils/security';
 
 /* ─── Types ────────────────────────────────────────────────────────────── */
 export interface MapLayers {
@@ -50,6 +54,7 @@ interface RiskMap3DProps {
   darkMode: boolean;
   auditMode?: boolean;
   onSelectRegion?: (region: IndianRegion) => void;
+  onCustomCoordsChange?: (coords: { lat: number; lng: number }) => void;
   layers?: MapLayers;
   windDirection?: number;
   windSpeedKph?: number;
@@ -75,19 +80,25 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
   selectedScenario,
   selectedRegion = DEFAULT_REGION,
   onSelectRegion,
+  onCustomCoordsChange,
   layers = DEFAULT_LAYERS,
   embedded = false,
   ambientTemp: _ambientTemp = 25,
   humidity: _humidity = 50,
   windDirection = 240,
 }) => {
-  const isBleve = selectedScenario.type === 'BLEVE';
+  const isBleve =
+    selectedScenario.type === 'BLEVE' ||
+    selectedScenario.type === 'JET_FIRE' ||
+    selectedScenario.type === 'POOL_FIRE';
   const blastZones = result.overpressureZones;
   const thermalZones = result.thermalZones;
-  const zonesToMap = isBleve && layers.thermal ? thermalZones : blastZones;
+  const zonesToMap = isBleve && layers.thermal && thermalZones.length > 0 ? thermalZones : blastZones;
 
   const [worldView, setWorldView] = useState(false);
-  const [mapTheme, setMapTheme] = useState<'satellite' | 'dark'>('satellite');
+  const [mapTheme, setMapTheme] = useState<'satellite' | 'dark' | 'offline'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'satellite'
+  );
   const [hoveredInfo, setHoveredInfo] = useState<{ zone: number; label: string; radius: number } | null>(null);
 
   /* ── Interactive 3D Camera View State ────────────────────────────── */
@@ -188,9 +199,40 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
     return [{ position: [selectedRegion.lng, selectedRegion.lat] as [number, number], radius: maxR * 1.15 }];
   }, [layers.fragment, blastZones, selectedRegion, worldView]);
 
+  /* ── Wind dispersion plume polygon ──────────────────────────────── */
+  const windPlumeData = useMemo(() => {
+    if (worldView || !layers.blast || !result.windPlume) return [];
+    return [{
+      polygon: createWindPlumeCoordinates(
+        selectedRegion.lat,
+        selectedRegion.lng,
+        result.windPlume.windDirectionDeg,
+        result.windPlume.downwindReachM,
+        result.windPlume.crosswindHalfWidthM
+      ),
+      lflBoundaryM: result.windPlume.lflBoundaryM,
+    }];
+  }, [worldView, layers.blast, result.windPlume, selectedRegion.lat, selectedRegion.lng]);
+
   /* ── DeckGL 3D Layers ────────────────────────────────────────────── */
   const deckLayers = useMemo(() => {
     const lyrs = [];
+
+    /* Wind dispersion plume footprint */
+    if (windPlumeData.length > 0) {
+      lyrs.push(
+        new PolygonLayer({
+          id: 'wind-plume-footprint',
+          data: windPlumeData,
+          getPolygon: (d: typeof windPlumeData[0]) => d.polygon,
+          getFillColor: [245, 158, 11, 45],
+          getLineColor: [245, 158, 11, 200],
+          lineWidthMinPixels: 1.5,
+          stroked: true,
+          filled: true,
+        })
+      );
+    }
 
     /* Fragment scatter ring */
     if (fragmentData.length > 0) {
@@ -312,6 +354,7 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
     facilityData,
     epicenterData,
     windArcData,
+    windPlumeData,
     fragmentData,
     layers,
     isBleve,
@@ -348,9 +391,24 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
 
   const coords = formatCoordinates(selectedRegion.lat, selectedRegion.lng);
 
-  /* ── Base Map Style (ESRI Satellite or Dark Gray Canvas) ─────────── */
+  /* ── Base Map Style (ESRI Satellite, Dark Canvas, or Offline Grid) ─ */
   const mapStyle = useMemo(() => {
     const config = getAppConfig();
+    if (mapTheme === 'offline') {
+      return {
+        version: 8 as const,
+        sources: {},
+        layers: [
+          {
+            id: 'offline-tactical-bg',
+            type: 'background' as const,
+            paint: {
+              'background-color': '#0b1322',
+            },
+          },
+        ],
+      };
+    }
     if (mapTheme === 'satellite') {
       return {
         version: 8 as const,
@@ -426,16 +484,24 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
             <button
               type="button"
               className="map-mode-badge map-mode-badge-btn"
-              onClick={() => setMapTheme((t) => (t === 'satellite' ? 'dark' : 'satellite'))}
-              title="Toggle between Satellite Imagery and Tactical Dark basemap"
+              onClick={() =>
+                setMapTheme((t) =>
+                  t === 'satellite' ? 'dark' : t === 'dark' ? 'offline' : 'satellite'
+                )
+              }
+              title="Cycle between Satellite Imagery, Tactical Dark, and Offline Grid basemap"
             >
               {mapTheme === 'satellite' ? (
                 <>
                   <Sun className="w-3 h-3 text-amber-400" /> Satellite
                 </>
-              ) : (
+              ) : mapTheme === 'dark' ? (
                 <>
                   <Moon className="w-3 h-3 text-cyan-400" /> Tactical Dark
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3 h-3 text-emerald-400" /> Offline Grid
                 </>
               )}
             </button>
@@ -469,6 +535,13 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
         <DeckGL
           viewState={viewState}
           onViewStateChange={(e) => setViewState(e.viewState as typeof viewState)}
+          onClick={(info: PickingInfo, event) => {
+            const srcEvent = event?.srcEvent as MouseEvent | undefined;
+            if (srcEvent?.shiftKey && info.coordinate && onCustomCoordsChange) {
+              const [lng, lat] = info.coordinate;
+              onCustomCoordsChange(normalizeCoordinates(lat, lng));
+            }
+          }}
           controller={{ touchRotate: true, dragRotate: true, doubleClickZoom: true }}
           layers={deckLayers}
           style={{ position: 'absolute', inset: '0' }}
@@ -480,6 +553,9 @@ export const RiskMap3D: React.FC<RiskMap3DProps> = ({
         >
           <Map
             mapStyle={mapStyle as unknown as Parameters<typeof Map>[0]['mapStyle']}
+            onError={() => {
+              if (mapTheme !== 'offline') setMapTheme('offline');
+            }}
             style={{ position: 'absolute', inset: '0' }}
           />
         </DeckGL>

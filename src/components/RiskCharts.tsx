@@ -28,7 +28,10 @@ export const RiskCharts: React.FC<RiskChartsProps> = ({
   humidity,
   activeTab
 }) => {
-  const isBleve = selectedScenario.type === 'BLEVE';
+  const isBleve =
+    selectedScenario.type === 'BLEVE' ||
+    selectedScenario.type === 'JET_FIRE' ||
+    selectedScenario.type === 'POOL_FIRE';
 
   // Generate chart data for Blast
   const blastData = useMemo(() => {
@@ -97,7 +100,7 @@ export const RiskCharts: React.FC<RiskChartsProps> = ({
         <div className="ca-chart-empty">
           <Thermometer className="w-8 h-8 mb-2" style={{ opacity: 0.4 }} />
           <p className="ca-list-title">Heat chart not available</p>
-          <p className="ca-list-desc">Select a BLEVE scenario to see thermal radiation.</p>
+          <p className="ca-list-desc">Select a BLEVE, Jet Fire, or Pool Fire scenario to view thermal radiation.</p>
         </div>
       ) : activeData.length === 0 ? (
         <div className="ca-chart-empty">

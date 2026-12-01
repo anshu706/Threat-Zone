@@ -14,6 +14,8 @@ const SCENARIO_NUMBER_LIMITS = {
   humidity: SIMULATION_LIMITS.humidity,
   windSpeed: SIMULATION_LIMITS.windSpeed,
   windDirection: SIMULATION_LIMITS.windDirection,
+  customLat: SIMULATION_LIMITS.lat,
+  customLng: SIMULATION_LIMITS.lng,
 } as const;
 
 export async function copyScenarioSummary(
@@ -65,7 +67,7 @@ export function parseScenarioFromUrl(): Record<string, unknown> | null {
     const allowedKeys = new Set([
       'view', 'scenarioId', 'regionId', 'materialId', 'volume', 'fillPercent',
       'pressure', 'temp', 'yieldPercent', 'ambientTemp', 'humidity',
-      'windSpeed', 'windDirection',
+      'windSpeed', 'windDirection', 'customLat', 'customLng', 'unitSystem',
     ]);
     const sanitized: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(parsed)) {
@@ -83,6 +85,10 @@ export function parseScenarioFromUrl(): Record<string, unknown> | null {
         continue;
       }
       if (key === 'view' && (value === 'landing' || value === 'dashboard' || value === 'app')) {
+        sanitized[key] = value;
+        continue;
+      }
+      if (key === 'unitSystem' && (value === 'metric' || value === 'imperial')) {
         sanitized[key] = value;
         continue;
       }

@@ -88,7 +88,7 @@ export const SiteFooter: React.FC = () => {
         </ul>
 
         <div className="dh-footer__copy">
-          © {new Date().getFullYear()} THREAT ZONE · OISD-116 / 169 & TNO MULTI-ENERGY COMPLIANT
+          © {new Date().getFullYear()} THREAT ZONE · OISD-116 / 169 & CCPS MODELING · FOR PRE-PLANNING & TRAINING ONLY (NOT A CERTIFIED QRA REPLACEMENT)
         </div>
       </div>
     </footer>

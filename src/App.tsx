@@ -1,18 +1,14 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { Suspense, lazy, useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { InputPanel } from './components/InputPanel';
 import { ResultsPanel } from './components/ResultsPanel';
-import { RiskMap3D as RiskMap } from './components/RiskMap3D';
-import { RiskCharts } from './components/RiskCharts';
 import { Advisories } from './components/Advisories';
 import { RegionSelector } from './components/RegionSelector';
 import { StatusTicker } from './components/StatusTicker';
-import { ComparisonCharts } from './components/ComparisonCharts';
 import { InfoBox } from './components/InfoBox';
 import { resetOnboarding } from './utils/onboardingStorage';
 import { SiteNavbar } from './components/SiteNavbar';
 import { SiteFooter } from './components/SiteFooter';
 import { PageSection } from './components/PageSection';
-import { DashboardShell } from './components/dashboard/DashboardShell';
 import { CustomCursor } from './components/CustomCursor';
 import { ThreatZoneHeroBanner } from './components/ThreatZoneHeroBanner';
 import { PortfolioDrawerMenu } from './components/PortfolioDrawerMenu';
@@ -22,14 +18,24 @@ import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { runSimulation } from './utils/physics';
 import { parseScenarioFromUrl } from './utils/exportScenario';
-import { clampFiniteNumber, normalizeWindInputs, SIMULATION_LIMITS } from './utils/security';
+import { clampFiniteNumber, normalizeCoordinates, normalizeWindInputs, SIMULATION_LIMITS } from './utils/security';
 import { SCENARIOS, HYDROCARBONS } from './constants/data';
 import { DEFAULT_REGION, INDIAN_REGIONS } from './constants/regions';
-import type { IndianRegion, ScenarioPreset } from './types/physics';
+import type { IndianRegion, ScenarioPreset, UnitSystem } from './types/physics';
+import type { SavedScenarioRecord } from './utils/scenarioLibrary';
 import { Maximize2, X } from 'lucide-react';
 
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+
+const RiskMap = lazy(() => import('./components/RiskMap3D'));
+const DashboardShell = lazy(() => import('./components/dashboard/DashboardShell'));
+const RiskCharts = lazy(() =>
+  import('./components/RiskCharts').then((m) => ({ default: m.RiskCharts }))
+);
+const ComparisonCharts = lazy(() =>
+  import('./components/ComparisonCharts').then((m) => ({ default: m.ComparisonCharts }))
+);
 
 function App() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -91,6 +97,30 @@ function App() {
 
   const [darkMode, setDarkMode] = useState(true);
   const [selectedRegion, setSelectedRegion] = useState<IndianRegion>(initialRegion);
+  const [customCoords, setCustomCoords] = useState<{ lat: number; lng: number } | null>(() => {
+    if (
+      typeof initialUrlState?.customLat === 'number' &&
+      typeof initialUrlState?.customLng === 'number'
+    ) {
+      return normalizeCoordinates(initialUrlState.customLat, initialUrlState.customLng);
+    }
+    return null;
+  });
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>(() =>
+    initialUrlState?.unitSystem === 'imperial' ? 'imperial' : 'metric'
+  );
+
+  const effectiveRegion = useMemo<IndianRegion>(() => {
+    if (!customCoords) return selectedRegion;
+    return {
+      ...selectedRegion,
+      name: 'Custom Site',
+      facility: `Custom Coordinates (${customCoords.lat.toFixed(3)}°, ${customCoords.lng.toFixed(3)}°)`,
+      type: 'Custom Site',
+      lat: customCoords.lat,
+      lng: customCoords.lng,
+    };
+  }, [selectedRegion, customCoords]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -166,11 +196,16 @@ function App() {
     const fuel = HYDROCARBONS.find((h) => h.id === scenario.materialId);
     if (fuel) setSelectedHydrocarbon(fuel);
 
-    if (scenario.type === 'BLEVE') setActiveTab('thermal');
-    else setActiveTab('blast');
+    if (scenario.type === 'BLEVE' || scenario.type === 'JET_FIRE' || scenario.type === 'POOL_FIRE') {
+      setActiveTab('thermal');
+    } else {
+      setActiveTab('blast');
+    }
   }, []);
 
   const resetToDefaults = useCallback(() => {
+    setCustomCoords(null);
+    setUnitSystem('metric');
     setSelectedScenario(SCENARIOS[0]);
     setSelectedHydrocarbon(HYDROCARBONS[1]);
     setVolume(SCENARIOS[0].volumeDefault);
@@ -185,6 +220,26 @@ function App() {
     setActiveTab('blast');
   }, []);
 
+  const handleLoadSavedScenario = useCallback((record: SavedScenarioRecord) => {
+    const region = INDIAN_REGIONS.find((r) => r.id === record.regionId) ?? DEFAULT_REGION;
+    const scenario = SCENARIOS.find((s) => s.id === record.scenarioId) ?? SCENARIOS[0];
+    const fuel = HYDROCARBONS.find((h) => h.id === record.materialId) ?? HYDROCARBONS[1];
+    setSelectedRegion(region);
+    setCustomCoords(record.customCoords ?? null);
+    setSelectedScenario(scenario);
+    setSelectedHydrocarbon(fuel);
+    setVolume(record.volume);
+    setFillPercent(record.fillPercent);
+    setPressure(record.pressure);
+    setTemp(record.temp);
+    setYieldPercent(record.yieldPercent);
+    setAmbientTemp(record.ambientTemp);
+    setHumidity(record.humidity);
+    setWindSpeed(record.windSpeed);
+    setWindDirection(record.windDirection);
+    setUnitSystem(record.unitSystem);
+  }, []);
+
   const simulationResult = useMemo(
     () =>
       runSimulation(
@@ -196,7 +251,9 @@ function App() {
         temp,
         yieldPercent,
         ambientTemp,
-        humidity
+        humidity,
+        windSpeed,
+        windDirection
       ),
     [
       selectedScenario,
@@ -208,6 +265,8 @@ function App() {
       yieldPercent,
       ambientTemp,
       humidity,
+      windSpeed,
+      windDirection,
     ]
   );
 
@@ -223,59 +282,85 @@ function App() {
   };
 
   if (view === 'dashboard') {
+    const modelForToggle =
+      selectedScenario.type === 'BLEVE' ||
+      selectedScenario.type === 'JET_FIRE' ||
+      selectedScenario.type === 'POOL_FIRE'
+        ? selectedScenario.type
+        : 'VCE';
+
     return (
-      <DashboardShell
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        onRestartTour={handleRestartTour}
-        onBackToLanding={() => setView('landing')}
-        selectedRegion={selectedRegion}
-        onRegionChange={setSelectedRegion}
-        explosionModel={selectedScenario.type === 'BLEVE' ? 'BLEVE' : 'VCE'}
-        onModelChange={(model) => {
-          const next = SCENARIOS.find((s) => s.type === model);
-          if (next) applyScenario(next);
-        }}
-        selectedScenario={selectedScenario}
-        onScenarioChange={applyScenario}
-        selectedHydrocarbon={selectedHydrocarbon}
-        onHydrocarbonChange={setSelectedHydrocarbon}
-        volume={volume}
-        setVolume={setVolume}
-        fillPercent={fillPercent}
-        setFillPercent={setFillPercent}
-        pressure={pressure}
-        setPressure={setPressure}
-        temp={temp}
-        setTemp={setTemp}
-        yieldPercent={yieldPercent}
-        ambientTemp={ambientTemp}
-        setAmbientTemp={setAmbientTemp}
-        humidity={humidity}
-        setHumidity={setHumidity}
-        windSpeed={windSpeed}
-        setWindSpeed={setWindSpeed}
-        windDirection={windDirection}
-        setWindDirection={setWindDirection}
-        result={simulationResult}
-        onReset={resetToDefaults}
-        exportParams={{
-          site: selectedRegion.id,
-          model: selectedScenario.type === 'BLEVE' ? 'BLEVE' : 'VCE',
-          scenario: selectedScenario.id,
-          fuel: selectedHydrocarbon.id,
-          volume,
-          fillPercent,
-          pressure,
-          temp,
-          yieldPercent,
-          ambientTemp,
-          humidity,
-          windSpeed,
-          windDirection,
-          view: 'dashboard',
-        }}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-300 text-xs font-mono">
+            Initializing Threat Zone Command Center...
+          </div>
+        }
+      >
+        <DashboardShell
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+          onRestartTour={handleRestartTour}
+          onBackToLanding={() => setView('landing')}
+          selectedRegion={effectiveRegion}
+          onRegionChange={(r) => {
+            setCustomCoords(null);
+            setSelectedRegion(r);
+          }}
+          isCustomCoords={Boolean(customCoords)}
+          onCustomCoordsChange={setCustomCoords}
+          unitSystem={unitSystem}
+          onUnitSystemChange={setUnitSystem}
+          explosionModel={modelForToggle}
+          onModelChange={(model) => {
+            const next = SCENARIOS.find((s) =>
+              model === 'VCE' ? s.type === 'VCE' || s.type === 'OVERPRESSURE' : s.type === model
+            );
+            if (next) applyScenario(next);
+          }}
+          selectedScenario={selectedScenario}
+          onScenarioChange={applyScenario}
+          selectedHydrocarbon={selectedHydrocarbon}
+          onHydrocarbonChange={setSelectedHydrocarbon}
+          volume={volume}
+          setVolume={setVolume}
+          fillPercent={fillPercent}
+          setFillPercent={setFillPercent}
+          pressure={pressure}
+          setPressure={setPressure}
+          temp={temp}
+          setTemp={setTemp}
+          yieldPercent={yieldPercent}
+          ambientTemp={ambientTemp}
+          setAmbientTemp={setAmbientTemp}
+          humidity={humidity}
+          setHumidity={setHumidity}
+          windSpeed={windSpeed}
+          setWindSpeed={setWindSpeed}
+          windDirection={windDirection}
+          setWindDirection={setWindDirection}
+          result={simulationResult}
+          onReset={resetToDefaults}
+          onLoadSavedScenario={handleLoadSavedScenario}
+          exportParams={{
+            site: selectedRegion.id,
+            model: modelForToggle,
+            materialId: selectedHydrocarbon.id,
+            volume,
+            fillPercent,
+            pressure,
+            temp,
+            yieldPercent,
+            ambientTemp,
+            humidity,
+            windSpeed,
+            windDirection,
+            unitSystem,
+            ...(customCoords ? { customLat: customCoords.lat, customLng: customCoords.lng } : {}),
+            view: 'dashboard',
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -379,17 +464,29 @@ function App() {
               fallbackTitle="3D GIS Map could not initialize (WebGL unavailable)"
               compact
             >
-              <RiskMap
-                result={simulationResult}
-                selectedScenario={selectedScenario}
-                selectedRegion={selectedRegion}
-                darkMode={darkMode}
-                onSelectRegion={setSelectedRegion}
-                windDirection={windDirection}
-                windSpeedKph={windSpeed}
-                ambientTemp={ambientTemp}
-                humidity={humidity}
-              />
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center min-h-[420px] bg-slate-950 text-slate-400 text-xs font-mono">
+                    Loading 3D GIS Satellite Radar...
+                  </div>
+                }
+              >
+                <RiskMap
+                  result={simulationResult}
+                  selectedScenario={selectedScenario}
+                  selectedRegion={effectiveRegion}
+                  darkMode={darkMode}
+                  onSelectRegion={(r) => {
+                    setCustomCoords(null);
+                    setSelectedRegion(r);
+                  }}
+                  onCustomCoordsChange={setCustomCoords}
+                  windDirection={windDirection}
+                  windSpeedKph={windSpeed}
+                  ambientTemp={ambientTemp}
+                  humidity={humidity}
+                />
+              </Suspense>
             </ErrorBoundary>
           </div>
         </PageSection>
@@ -489,35 +586,55 @@ function App() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('thermal')}
-                      disabled={selectedScenario.type !== 'BLEVE'}
+                      disabled={
+                        selectedScenario.type !== 'BLEVE' &&
+                        selectedScenario.type !== 'JET_FIRE' &&
+                        selectedScenario.type !== 'POOL_FIRE'
+                      }
                       className={`ca-tab ${activeTab === 'thermal' ? 'ca-tab-active' : ''}`}
                     >
                       Thermal Radiation (kW/m²)
                     </button>
                   </div>
                 </div>
-                <RiskCharts
-                  result={simulationResult}
-                  selectedScenario={selectedScenario}
-                  ambientTemp={ambientTemp}
-                  humidity={humidity}
-                  activeTab={activeTab}
-                />
+                <Suspense
+                  fallback={
+                    <div className="py-12 text-center text-xs font-mono text-slate-400">
+                      Loading analytical charts...
+                    </div>
+                  }
+                >
+                  <RiskCharts
+                    result={simulationResult}
+                    selectedScenario={selectedScenario}
+                    ambientTemp={ambientTemp}
+                    humidity={humidity}
+                    activeTab={activeTab}
+                  />
+                </Suspense>
               </div>
             ) : (
-              <ComparisonCharts
-                result={simulationResult}
-                selectedScenario={selectedScenario}
-                selectedHydrocarbon={selectedHydrocarbon}
-                selectedRegion={selectedRegion}
-                volume={volume}
-                fillPercent={fillPercent}
-                pressure={pressure}
-                temp={temp}
-                yieldPercent={yieldPercent}
-                ambientTemp={ambientTemp}
-                humidity={humidity}
-              />
+              <Suspense
+                fallback={
+                  <div className="py-12 text-center text-xs font-mono text-slate-400">
+                    Loading comparative charts...
+                  </div>
+                }
+              >
+                <ComparisonCharts
+                  result={simulationResult}
+                  selectedScenario={selectedScenario}
+                  selectedHydrocarbon={selectedHydrocarbon}
+                  selectedRegion={effectiveRegion}
+                  volume={volume}
+                  fillPercent={fillPercent}
+                  pressure={pressure}
+                  temp={temp}
+                  yieldPercent={yieldPercent}
+                  ambientTemp={ambientTemp}
+                  humidity={humidity}
+                />
+              </Suspense>
             )}
           </div>
         </PageSection>

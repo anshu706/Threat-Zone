@@ -52,6 +52,56 @@ export const HYDROCARBONS: Hydrocarbon[] = [
     stoichConc: 1.5,        // vol%
   },
   {
+    id: 'ethylene',
+    name: 'Ethylene',
+    formula: 'C₂H₄',
+    boilingPoint: -103.7,
+    heatOfCombustion: 47.2, // MJ/kg
+    liquidDensity: 568,     // kg/m³
+    vaporDensity: 1.178,    // kg/m³ at STP
+    stoichConc: 6.5,        // vol%
+  },
+  {
+    id: 'propylene',
+    name: 'Propylene',
+    formula: 'C₃H₆',
+    boilingPoint: -47.6,
+    heatOfCombustion: 45.8, // MJ/kg
+    liquidDensity: 514,     // kg/m³
+    vaporDensity: 1.77,     // kg/m³ at STP
+    stoichConc: 4.5,        // vol%
+  },
+  {
+    id: 'butadiene',
+    name: '1,3-Butadiene',
+    formula: 'C₄H₆',
+    boilingPoint: -4.4,
+    heatOfCombustion: 44.6, // MJ/kg
+    liquidDensity: 621,     // kg/m³
+    vaporDensity: 2.27,     // kg/m³ at STP
+    stoichConc: 3.7,        // vol%
+  },
+  {
+    id: 'hydrogen',
+    name: 'Hydrogen',
+    formula: 'H₂',
+    boilingPoint: -252.9,
+    heatOfCombustion: 120.0, // MJ/kg
+    liquidDensity: 70.8,    // kg/m³
+    vaporDensity: 0.089,    // kg/m³ at STP
+    stoichConc: 29.5,       // vol%
+  },
+  {
+    id: 'ammonia',
+    name: 'Anhydrous Ammonia',
+    formula: 'NH₃',
+    boilingPoint: -33.3,
+    heatOfCombustion: 18.6, // MJ/kg
+    liquidDensity: 682,     // kg/m³
+    vaporDensity: 0.73,     // kg/m³ at STP
+    stoichConc: 21.8,       // vol%
+  },
+  {
     id: 'fuel_oil',
     name: 'Fuel Oil / Diesel',
     formula: 'C₁₂H₂₆ - C₂₀H₄₂',
@@ -123,6 +173,30 @@ export const SCENARIOS: ScenarioPreset[] = [
     pressureDefault: 12.0,    // Operating vapor pressure at ambient temp
     tempDefault: 35,          // High operating temp
     yieldDefault: 5,          // Blast yield factor
+  },
+  {
+    id: 'jet_fire',
+    name: 'High-Pressure Flange Jet Fire',
+    description: 'Pressurized hydrocarbon vapor/two-phase leak from a manifold or pipeline flange ignites immediately, generating a directional sonic torch flame with intense radiative impingement on adjacent pipe racks and process vessels.',
+    type: 'JET_FIRE',
+    materialId: 'ethylene',
+    volumeDefault: 450,
+    fillPercentDefault: 35,
+    pressureDefault: 42.0,
+    tempDefault: 32,
+    yieldDefault: 5,
+  },
+  {
+    id: 'pool_fire',
+    name: 'Bunded Tank Liquid Pool Fire',
+    description: 'Loss of primary containment from an atmospheric storage tank fills the surrounding dyke/bund and ignites into a sustained buoyant hydrocarbon pool fire generating heavy smoke and continuous thermal flux.',
+    type: 'POOL_FIRE',
+    materialId: 'gasoline',
+    volumeDefault: 3000,
+    fillPercentDefault: 60,
+    pressureDefault: 1.01,
+    tempDefault: 30,
+    yieldDefault: 3,
   }
 ];
 

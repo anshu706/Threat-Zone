@@ -1,6 +1,6 @@
-import type { Hydrocarbon, ScenarioPreset, SimulationResult, ZoneThreshold } from '../types/physics';
+import type { Hydrocarbon, ScenarioPreset, SimulationResult, WindPlumeEnvelope, ZoneThreshold } from '../types/physics';
 import { BLAST_THRESHOLDS, THERMAL_THRESHOLDS } from '../constants/data';
-import { normalizeSimulationInputs } from './security';
+import { normalizeSimulationInputs, normalizeWindInputs } from './security';
 
 /**
  * Calculates the saturation vapor pressure of water at temperature T using Buck's equation
@@ -189,6 +189,43 @@ export function findRadiusForThermalFlux(
 }
 
 /**
+ * Computes downwind vapor/thermal plume dispersion envelope driven by wind velocity & LFL concentration
+ */
+export function computeWindPlumeEnvelope(
+  tntMassKg: number,
+  fuelMassKg: number,
+  stoichConcPercent: number,
+  windSpeedKph: number,
+  windDirectionDeg: number,
+  maxZoneRadiusM: number
+): WindPlumeEnvelope {
+  const wind = normalizeWindInputs(windSpeedKph, windDirectionDeg);
+  const windMs = wind.windSpeed / 3.6;
+  const effectiveStoich = Math.max(0.5, stoichConcPercent);
+  // Empirical Pasquill-D Gaussian scaling for flammable LFL vapor drift distance
+  const lflBoundaryM = Math.max(
+    40,
+    Math.round(
+      (Math.pow(Math.max(1, fuelMassKg), 0.38) * (10 / Math.sqrt(effectiveStoich)) * (1 + windMs * 0.14)) * 10
+    ) / 10
+  );
+  const windScale = 1 + (wind.windSpeed / 60) * 0.85;
+  const baseReach = Math.max(maxZoneRadiusM, lflBoundaryM, Math.pow(Math.max(1, tntMassKg), 1 / 3) * 18);
+  const downwindReachM = Math.round(baseReach * windScale * 10) / 10;
+  const crosswindHalfWidthM = Math.round(Math.max(35, downwindReachM * (0.38 - (wind.windSpeed / 60) * 0.14)) * 10) / 10;
+  const windOffsetMeters = Math.round(maxZoneRadiusM * (wind.windSpeed / 60) * 0.35 * 10) / 10;
+
+  return {
+    windSpeedKph: wind.windSpeed,
+    windDirectionDeg: wind.windDirection,
+    downwindReachM,
+    crosswindHalfWidthM,
+    lflBoundaryM,
+    windOffsetMeters,
+  };
+}
+
+/**
  * Main calculation entry point
  */
 export function runSimulation(
@@ -200,7 +237,9 @@ export function runSimulation(
   tempC: number,
   yieldPercent: number,
   ambientTempC = 25,
-  humidityPercent = 50
+  humidityPercent = 50,
+  windSpeedKph = 15,
+  windDirectionDeg = 240
 ): SimulationResult {
   const inputs = normalizeSimulationInputs(
     volumeM3,
@@ -319,6 +358,40 @@ export function runSimulation(
     
     tntMass = physicalTnt + chemicalTnt;
 
+  } else if (scenario.type === 'JET_FIRE') {
+    // High-pressure sonic jet fire: sustained release & directional flame thermal flux
+    const releaseFraction = Math.min(0.45, Math.max(0.08, pressureBar / 120));
+    const liquidMass = liquidVolume * hydrocarbon.liquidDensity;
+    const vaporMass = vaporVolume * hydrocarbon.vaporDensity * Math.max(1, pressureBar);
+    fuelMassInvolved = Math.max(50, (liquidMass * 0.15 + vaporMass) * releaseFraction);
+
+    fireballDiameter = 4.2 * Math.pow(fuelMassInvolved, 1 / 3);
+    fireballDuration = Math.max(30, 1.8 * Math.pow(fuelMassInvolved, 1 / 3));
+    // Jet fires radiate ~20-28% of combustion energy at sustained steady-state rate
+    const jetRateKgS = Math.max(2, fuelMassInvolved / fireballDuration);
+    const surfaceArea = Math.PI * fireballDiameter * fireballDiameter;
+    if (surfaceArea > 0) {
+      surfaceEmissivePower = Math.min(
+        350,
+        Math.max(85, (0.25 * jetRateKgS * hydrocarbon.heatOfCombustion * 1000) / surfaceArea)
+      );
+    }
+    physicalEnergyJ = getGasExpansionEnergy(pressureBar, Math.max(0.1, vaporVolume), k);
+    tntMass = physicalEnergyJ / eTntJ + (0.15 * yieldFraction * fuelMassInvolved * hydrocarbon.heatOfCombustion) / eTnt;
+
+  } else if (scenario.type === 'POOL_FIRE') {
+    // Unconfined / bunded liquid pool fire
+    const spilledVolume = Math.max(1, liquidVolume * 0.35);
+    const liquidMass = spilledVolume * hydrocarbon.liquidDensity;
+    fuelMassInvolved = liquidMass;
+    // Equivalent pool diameter assuming ~0.25m bunded depth
+    const poolDepthM = 0.25;
+    fireballDiameter = Math.max(6, Math.sqrt((4 * spilledVolume) / (Math.PI * poolDepthM)));
+    fireballDuration = Math.max(120, Math.round(fireballDiameter * 18));
+    // Hydrocarbon pool fire SEP (Mudan / CCPS correlation: 40 - 130 kW/m²)
+    surfaceEmissivePower = Math.min(140, Math.max(55, 130 * Math.exp(-0.012 * fireballDiameter) + 45));
+    tntMass = (0.08 * yieldFraction * Math.min(liquidMass, 5000) * hydrocarbon.heatOfCombustion) / eTnt;
+
   } else {
     // Fallback/standard VCE of vapor space
     const stoichFraction = hydrocarbon.stoichConc / 100;
@@ -340,9 +413,11 @@ export function runSimulation(
     };
   });
 
-  // 3. Compute BLEVE Thermal Radiation Zone Radii
+  // 3. Compute Thermal Radiation Zone Radii (BLEVE, Jet Fire, Pool Fire)
+  const hasThermalModel =
+    scenario.type === 'BLEVE' || scenario.type === 'JET_FIRE' || scenario.type === 'POOL_FIRE';
   let thermalZones: ZoneThreshold[] = [];
-  if (scenario.type === 'BLEVE' && fireballDiameter > 0 && surfaceEmissivePower > 0) {
+  if (hasThermalModel && fireballDiameter > 0 && surfaceEmissivePower > 0) {
     thermalZones = THERMAL_THRESHOLDS.map((zoneDef) => {
       const radius = findRadiusForThermalFlux(
         zoneDef.threshold,
@@ -358,6 +433,20 @@ export function runSimulation(
     });
   }
 
+  const maxZoneRadiusM = Math.max(
+    ...overpressureZones.map((z) => z.radius),
+    ...thermalZones.map((z) => z.radius),
+    50
+  );
+  const windPlume = computeWindPlumeEnvelope(
+    tntMass,
+    fuelMassInvolved,
+    hydrocarbon.stoichConc,
+    windSpeedKph,
+    windDirectionDeg,
+    maxZoneRadiusM
+  );
+
   return {
     tntMass: Math.round(tntMass * 100) / 100,
     blastEnergy: Math.round(blastEnergy * 100) / 100,
@@ -367,6 +456,7 @@ export function runSimulation(
     surfaceEmissivePower: Math.round(surfaceEmissivePower * 10) / 10,
     overpressureZones,
     thermalZones,
-    fuelMassInvolved: Math.round(fuelMassInvolved * 100) / 100
+    fuelMassInvolved: Math.round(fuelMassInvolved * 100) / 100,
+    windPlume,
   };
 }

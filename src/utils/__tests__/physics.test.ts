@@ -89,7 +89,11 @@ describe('physics consequence modeling engine', () => {
         );
       }
 
-      if (scenario.type === 'BLEVE') {
+      if (
+        scenario.type === 'BLEVE' ||
+        scenario.type === 'JET_FIRE' ||
+        scenario.type === 'POOL_FIRE'
+      ) {
         expect(result.fireballDiameter).toBeGreaterThan(0);
         expect(result.fireballDuration).toBeGreaterThan(0);
         expect(result.surfaceEmissivePower).toBeGreaterThan(0);
@@ -102,6 +106,8 @@ describe('physics consequence modeling engine', () => {
       } else {
         expect(result.thermalZones).toHaveLength(0);
       }
+      expect(result.windPlume).toBeDefined();
+      expect(result.windPlume!.downwindReachM).toBeGreaterThan(0);
     }
   });
 

@@ -24,7 +24,10 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = (props) => {
   const [tab, setTab] = useState<AnalyticsTab>('decay');
   const [chartTab, setChartTab] = useState<'blast' | 'thermal'>('blast');
   const { result, selectedScenario, ambientTemp, humidity } = props;
-  const isBleve = selectedScenario.type === 'BLEVE';
+  const hasThermal =
+    selectedScenario.type === 'BLEVE' ||
+    selectedScenario.type === 'JET_FIRE' ||
+    selectedScenario.type === 'POOL_FIRE';
 
   return (
     <>
@@ -62,11 +65,19 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = (props) => {
                 type="button"
                 className={`ids-segment-btn ${chartTab === 'thermal' ? 'ids-segment-btn-active' : ''}`}
                 onClick={() => setChartTab('thermal')}
-                disabled={!isBleve}
+                disabled={!hasThermal}
               >
                 Thermal
               </button>
             </div>
+            {result.windPlume && (
+              <div className="ids-alert" style={{ marginBottom: '0.75rem' }}>
+                <p className="ids-alert-title">Downwind plume envelope ({result.windPlume.windSpeedKph} km/h @ {result.windPlume.windDirectionDeg}°)</p>
+                <p className="ids-alert-body">
+                  Reach: {result.windPlume.downwindReachM.toFixed(0)} m · Crosswind half-width: {result.windPlume.crosswindHalfWidthM.toFixed(0)} m · LFL drift: {result.windPlume.lflBoundaryM.toFixed(0)} m
+                </p>
+              </div>
+            )}
             <RiskCharts
               result={result}
               selectedScenario={selectedScenario}
@@ -106,6 +117,12 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = (props) => {
               </p>
             </div>
             <Advisories selectedScenario={selectedScenario} />
+            <div className="ids-alert" style={{ marginTop: '0.75rem' }}>
+              <p className="ids-alert-title">Engineering disclaimer</p>
+              <p className="ids-alert-body">
+                For emergency pre-planning, training, and rapid consequence visualization only. Not a replacement for site-specific QRA, PHA, or HAZOP studies.
+              </p>
+            </div>
           </>
         )}
       </div>
