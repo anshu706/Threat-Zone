@@ -547,3 +547,131 @@ html.ids-theme body {
   line-height: 1.45;
   color: var(--ids-accent);
 }
+
+/* ─── Printable PDF QRA Dossier ───────────────────────────── */
+.tz-print-dossier {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .ids-topbar,
+  .ids-mobile-tabs,
+  .ids-dashboard {
+    display: none !important;
+  }
+
+  .ids-app {
+    background: #ffffff !important;
+    min-height: auto !important;
+  }
+
+  .tz-print-dossier {
+    display: block !important;
+    color: #0f172a;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .tz-print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .tz-print-kicker {
+    margin: 0 0 2px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #b45309;
+  }
+
+  .tz-print-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .tz-print-subtitle {
+    margin: 3px 0 0;
+    font-size: 10px;
+    color: #334155;
+  }
+
+  .tz-print-meta {
+    text-align: right;
+    font-size: 9px;
+    color: #475569;
+    font-family: ui-monospace, monospace;
+  }
+
+  .tz-print-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .tz-print-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    page-break-inside: avoid;
+  }
+
+  .tz-print-card h2 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #1e293b;
+  }
+
+  .tz-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+  }
+
+  .tz-print-table th,
+  .tz-print-table td {
+    border-top: 1px solid #e2e8f0;
+    padding: 4px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .tz-print-table th {
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+  }
+
+  .tz-print-footer {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 9px;
+    color: #475569;
+  }
+}

@@ -9,7 +9,9 @@ export interface Hydrocarbon {
   stoichConc: number;         // Stoichiometric concentration in air (vol%)
 }
 
-export type ScenarioType = 'VCE' | 'BLEVE' | 'OVERPRESSURE';
+export type ScenarioType = 'VCE' | 'BLEVE' | 'OVERPRESSURE' | 'JET_FIRE' | 'POOL_FIRE';
+
+export type UnitSystem = 'metric' | 'imperial';
 
 export interface ScenarioPreset {
   id: string;
@@ -42,7 +44,7 @@ export interface IndianRegion {
   name: string;
   facility: string;
   state: string;
-  type: 'Refinery' | 'Petrochemical' | 'LNG Terminal' | 'Storage Hub';
+  type: 'Refinery' | 'Petrochemical' | 'LNG Terminal' | 'Storage Hub' | 'Custom Site';
   lat: number;
   lng: number;
   zoom: number;
@@ -63,14 +65,24 @@ export interface ZoneThreshold {
   fillColor: string;
 }
 
+export interface WindPlumeEnvelope {
+  windSpeedKph: number;
+  windDirectionDeg: number;
+  downwindReachM: number;
+  crosswindHalfWidthM: number;
+  lflBoundaryM: number;
+  windOffsetMeters: number;
+}
+
 export interface SimulationResult {
   tntMass: number;           // kg of TNT equivalent
   blastEnergy: number;       // MJ of total energy
   tntTons: number;           // Tons of TNT equivalent
-  fireballDiameter: number;  // meters (BLEVE only)
+  fireballDiameter: number;  // meters (BLEVE / thermal fire diameter)
   fireballDuration: number;  // seconds (BLEVE only)
-  surfaceEmissivePower: number; // kW/m² (BLEVE only)
+  surfaceEmissivePower: number; // kW/m² (thermal radiation models)
   overpressureZones: ZoneThreshold[];
   thermalZones: ZoneThreshold[];
   fuelMassInvolved: number;  // kg
+  windPlume?: WindPlumeEnvelope;
 }

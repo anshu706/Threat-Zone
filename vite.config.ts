@@ -98,6 +98,28 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/maplibre-gl') || id.includes('node_modules/react-map-gl')) {
+            return 'vendor-maplibre';
+          }
+          if (id.includes('node_modules/@deck.gl') || id.includes('node_modules/deck.gl') || id.includes('node_modules/@luma.gl') || id.includes('node_modules/@loaders.gl')) {
+            return 'vendor-deckgl';
+          }
+          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('node_modules/gsap')) {
+            return 'vendor-gsap';
+          }
+          if (id.includes('node_modules/leaflet')) {
+            return 'vendor-leaflet';
+          }
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react';
+          }
+        },
+      },
       // Suppress large-chunk warning for the bundled vendor code
       onwarn(warning, warn) {
         if (warning.code === 'CIRCULAR_DEPENDENCY') return;

@@ -12,8 +12,11 @@ export const StatusTicker: React.FC<StatusTickerProps> = ({
   selectedScenario,
   selectedRegion,
 }) => {
-  const isBleve = selectedScenario.type === 'BLEVE';
-  const maxRadius = isBleve
+  const isThermal =
+    selectedScenario.type === 'BLEVE' ||
+    selectedScenario.type === 'JET_FIRE' ||
+    selectedScenario.type === 'POOL_FIRE';
+  const maxRadius = isThermal && result.thermalZones.length > 0
     ? Math.max(...result.thermalZones.map((z) => z.radius))
     : Math.max(...result.overpressureZones.map((z) => z.radius));
 

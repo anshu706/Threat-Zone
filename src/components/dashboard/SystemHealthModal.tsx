@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, CheckCircle2, Copy, Cpu, Globe, ShieldCheck, X } from 'lucide-react';
 import { getAppConfig } from '../../config/env';
 import {
@@ -15,6 +15,15 @@ interface SystemHealthModalProps {
 
 export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({ isOpen, onClose }) => {
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const diagnostics = useMemo(() => {
     if (!isOpen) return null;
@@ -43,7 +52,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({ isOpen, on
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="System health and runtime diagnostics"
+      aria-labelledby="system-health-title"
       onClick={onClose}
     >
       <div
@@ -53,7 +62,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({ isOpen, on
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold tracking-tight">System Health & Operations Telemetry</h2>
+            <h2 id="system-health-title" className="text-sm font-semibold tracking-tight">System Health & Operations Telemetry</h2>
           </div>
           <button
             type="button"

@@ -89,6 +89,38 @@ export const Advisories: React.FC<AdvisoriesProps> = ({ selectedScenario }) => {
             'Do not fight BLEVE fire at the vessel — focus on cooling neighbors.',
           ],
         };
+      case 'jet_fire':
+        return {
+          title: 'High-pressure jet fire impingement',
+          hazard:
+            'A pressurized release ignites as a sonic flame torch that can rapidly weaken adjacent pipe racks and trigger vessel BLEVE.',
+          engineeringControls: [
+            'Actuate remote emergency isolation (ESD) and blowdown valves immediately.',
+            'Apply fixed water deluge / cooling monitors on impinged adjacent vessels.',
+            'Maintain passive fireproofing (PFP) on structural steel and skirt supports.',
+          ],
+          procedures: [
+            'Do not extinguish the jet flame until the upstream fuel source is isolated (prevents unignited vapor cloud explosion).',
+            'Evacuate downwind beyond Zone 4 thermal contour.',
+            'Establish continuous thermal imaging watch on neighboring vessels.',
+          ],
+        };
+      case 'pool_fire':
+        return {
+          title: 'Bunded hydrocarbon liquid pool fire',
+          hazard:
+            'Spilled liquid burning inside a tank dyke generates sustained radiant heat and heavy toxic smoke plume.',
+          engineeringControls: [
+            'Deploy AFFF / fluorine-free firefighting foam blanket across the bunded area.',
+            'Cool adjacent tanks with fixed rim-seal and shell water spray rings.',
+            'Verify bund drain isolation valves are closed to prevent burning liquid runoff.',
+          ],
+          procedures: [
+            'Keep personnel upwind and outside Zone 3 thermal perimeter.',
+            'Monitor tank roof integrity and boilover risk for heavy crude/fuel oil.',
+            'Coordinate off-site air quality & smoke plume advisories downwind.',
+          ],
+        };
       default:
         return {
           title: 'General hydrocarbon release',

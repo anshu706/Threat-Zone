@@ -144,3 +144,37 @@ jobs:
           echo "$headers" | grep -iq 'X-Frame-Options: DENY'
           echo "$headers" | grep -iq 'X-Content-Type-Options: nosniff'
           echo "$headers" | grep -iq 'Content-Security-Policy:'
+
+  e2e-browser-test:
+    name: Playwright E2E Verification
+    runs-on: ubuntu-latest
+    needs: [quality-and-tests]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Run Playwright E2E tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

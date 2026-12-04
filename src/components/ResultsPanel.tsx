@@ -10,7 +10,10 @@ interface ResultsPanelProps {
 }
 
 export const ResultsPanel: React.FC<ResultsPanelProps> = ({ result, selectedScenario }) => {
-  const isBleve = selectedScenario.type === 'BLEVE';
+  const isBleve =
+    selectedScenario.type === 'BLEVE' ||
+    selectedScenario.type === 'JET_FIRE' ||
+    selectedScenario.type === 'POOL_FIRE';
 
   const hasHighBlast = result.tntMass > 1000;
   const hasExtremeThermal = isBleve && result.surfaceEmissivePower > 150;
@@ -68,9 +71,11 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({ result, selectedScen
 
       {isBleve && (
         <div className="ca-panel" style={{ padding: '1rem' }}>
-          <p className="ca-section-label">Fireball (BLEVE)</p>
+          <p className="ca-section-label">
+            Thermal radiation ({selectedScenario.type.replace('_', ' ')})
+          </p>
           <InfoBox>
-            A BLEVE creates a large fireball. These numbers describe its size and how long it lasts.
+            Radiant heat envelope computed from flame/fireball diameter, burn duration, and atmospheric humidity.
           </InfoBox>
           <div className="ca-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             <div className="ca-kpi">
@@ -145,7 +150,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({ result, selectedScen
           <div className="ca-panel flex flex-col justify-center min-h-[200px]">
             <p className="ca-section-label">Heat zones</p>
             <p className="ca-list-desc">
-              No fireball heat for this scenario. Choose a BLEVE scenario to see heat zones.
+              No radiant thermal envelope for this scenario. Choose BLEVE, Jet Fire, or Pool Fire to view heat zones.
             </p>
           </div>
         )}

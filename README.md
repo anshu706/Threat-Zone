@@ -258,10 +258,21 @@ npm run build
 npm run preview
 ```
 
-### 5. Security & Code Quality Checks
+### 5. Automated Tests, Security & Code Quality Checks
 ```bash
-npm run security:check
+npm run test            # Vitest physics, security, GIS export & telemetry tests
+npm run test:coverage   # Generate v8 coverage report
+npm run test:e2e        # Playwright end-to-end browser verification
+npm run security:check  # Typecheck + zero-warning lint + tests + build + npm audit
 ```
+
+### 6. Production Docker Deployment
+```bash
+docker compose up --build -d
+# Health & build probes: http://localhost:8080/healthz | /readyz | /version.json
+```
+
+See [Deployment & Operations Guide](docs/DEPLOYMENT.md) for Kubernetes probes, environment variables (`.env.example`), and Vercel edge headers.
 
 ---
 
@@ -347,6 +358,16 @@ Built on a bespoke dark mode aesthetic designed for control room clarity, zero v
 | **Charts** | [Recharts 3.10](https://recharts.org/) | Cartesian distance-decay curves & comparative analytics |
 | **Icons** | [Lucide React](https://lucide.dev/) | Industrial instrumentation icon system |
 | **Linter & Security** | [Oxlint 1.75](https://oxc.rs/) | High-speed Rust-based linting & static analysis |
+
+---
+
+## 📚 Governance, Validation & Compliance
+
+- [Deployment & Operations Guide](docs/DEPLOYMENT.md) — Docker, Compose, Kubernetes probes (`/healthz`, `/readyz`, `/version.json`), and Vercel configuration
+- [Model Validation Dossier](docs/MODEL_VALIDATION.md) — CCPS, Kinney-Graham, BLEVE, Jet/Pool Fire equations & benchmark assertions
+- [Legal & Zero-PII Privacy Policy](docs/LEGAL.md) — Engineering liability disclaimer & client-side privacy guarantees
+- [Security Policy](SECURITY.md) — CSP architecture, input sanitization, container hardening & vulnerability disclosure
+- [Contributing Guide](CONTRIBUTING.md) & [Changelog](CHANGELOG.md)
 
 ---
 

@@ -1,15 +1,19 @@
-import React from 'react';
-import type { Hydrocarbon, IndianRegion, ScenarioPreset } from '../../types/physics';
+import React, { useState } from 'react';
+import type { Hydrocarbon, IndianRegion, ScenarioPreset, SimulationResult, UnitSystem } from '../../types/physics';
 import { INDIAN_REGIONS } from '../../constants/regions';
 import { HYDROCARBONS, SCENARIOS } from '../../constants/data';
 import { ModelToggle, type ExplosionModel } from './ModelToggle';
 import { KpiBanner } from './KpiBanner';
-import type { SimulationResult } from '../../types/physics';
-import { parseBoundedNumber, SIMULATION_LIMITS } from '../../utils/security';
+import { normalizeCoordinates, parseBoundedNumber, SIMULATION_LIMITS } from '../../utils/security';
+import { formatSpeed, formatTemp } from '../../utils/units';
 
 interface ControlPanelProps {
   selectedRegion: IndianRegion;
   onRegionChange: (r: IndianRegion) => void;
+  isCustomCoords?: boolean;
+  onCustomCoordsChange?: (coords: { lat: number; lng: number } | null) => void;
+  unitSystem?: UnitSystem;
+  onUnitSystemChange?: (u: UnitSystem) => void;
   explosionModel: ExplosionModel;
   onModelChange: (m: ExplosionModel) => void;
   selectedScenario: ScenarioPreset;
@@ -39,6 +43,10 @@ interface ControlPanelProps {
 export const ControlPanel: React.FC<ControlPanelProps> = ({
   selectedRegion,
   onRegionChange,
+  isCustomCoords = false,
+  onCustomCoordsChange,
+  unitSystem = 'metric',
+  onUnitSystemChange,
   explosionModel,
   onModelChange,
   selectedScenario,
@@ -64,27 +72,66 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   result,
   onReset,
 }) => {
-  const filteredScenarios = SCENARIOS.filter((s) =>
-    explosionModel === 'BLEVE' ? s.type === 'BLEVE' : s.type !== 'BLEVE'
-  );
+  const [showCoordInputs, setShowCoordInputs] = useState(isCustomCoords);
+
+  const filteredScenarios = SCENARIOS.filter((s) => {
+    if (explosionModel === 'BLEVE') return s.type === 'BLEVE';
+    if (explosionModel === 'JET_FIRE') return s.type === 'JET_FIRE';
+    if (explosionModel === 'POOL_FIRE') return s.type === 'POOL_FIRE';
+    return s.type === 'VCE' || s.type === 'OVERPRESSURE';
+  });
 
   const handleModelChange = (model: ExplosionModel) => {
     onModelChange(model);
-    const next = SCENARIOS.find((s) => (model === 'BLEVE' ? s.type === 'BLEVE' : s.type === 'VCE'));
+    const next = SCENARIOS.find((s) =>
+      model === 'VCE' ? s.type === 'VCE' || s.type === 'OVERPRESSURE' : s.type === model
+    );
     if (next) onScenarioChange(next);
+  };
+
+  const handleLatChange = (raw: string) => {
+    const parsed = parseBoundedNumber(raw, SIMULATION_LIMITS.lat.min, SIMULATION_LIMITS.lat.max, selectedRegion.lat);
+    const normalized = normalizeCoordinates(parsed, selectedRegion.lng);
+    onCustomCoordsChange?.(normalized);
+  };
+
+  const handleLngChange = (raw: string) => {
+    const parsed = parseBoundedNumber(raw, SIMULATION_LIMITS.lng.min, SIMULATION_LIMITS.lng.max, selectedRegion.lng);
+    const normalized = normalizeCoordinates(selectedRegion.lat, parsed);
+    onCustomCoordsChange?.(normalized);
   };
 
   return (
     <>
       <div className="ids-field">
-        <label className="ids-label" htmlFor="site-select">Facility location</label>
+        <div className="flex items-center justify-between">
+          <label className="ids-label" htmlFor="site-select">Facility location</label>
+          {onCustomCoordsChange && (
+            <button
+              type="button"
+              onClick={() => {
+                if (showCoordInputs && isCustomCoords) {
+                  onCustomCoordsChange(null);
+                }
+                setShowCoordInputs((v) => !v);
+              }}
+              className="text-[10px] font-mono text-amber-400 hover:underline"
+            >
+              {showCoordInputs ? 'Use preset' : 'Custom lat/lng'}
+            </button>
+          )}
+        </div>
         <select
           id="site-select"
           className="ids-select"
           value={selectedRegion.id}
           onChange={(e) => {
             const r = INDIAN_REGIONS.find((x) => x.id === e.target.value);
-            if (r) onRegionChange(r);
+            if (r) {
+              onCustomCoordsChange?.(null);
+              setShowCoordInputs(false);
+              onRegionChange(r);
+            }
           }}
         >
           {INDIAN_REGIONS.map((r) => (
@@ -93,10 +140,66 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </option>
           ))}
         </select>
+        {(showCoordInputs || isCustomCoords) && onCustomCoordsChange && (
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <div>
+              <label htmlFor="custom-lat" className="block text-[10px] font-mono text-slate-400 mb-0.5">
+                Latitude (°N/S)
+              </label>
+              <input
+                id="custom-lat"
+                type="number"
+                step="0.001"
+                min={SIMULATION_LIMITS.lat.min}
+                max={SIMULATION_LIMITS.lat.max}
+                value={selectedRegion.lat}
+                onChange={(e) => handleLatChange(e.target.value)}
+                className="ids-select font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="custom-lng" className="block text-[10px] font-mono text-slate-400 mb-0.5">
+                Longitude (°E/W)
+              </label>
+              <input
+                id="custom-lng"
+                type="number"
+                step="0.001"
+                min={SIMULATION_LIMITS.lng.min}
+                max={SIMULATION_LIMITS.lng.max}
+                value={selectedRegion.lng}
+                onChange={(e) => handleLngChange(e.target.value)}
+                className="ids-select font-mono text-xs"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
+      {onUnitSystemChange && (
+        <div className="ids-field">
+          <span className="ids-label">Display units</span>
+          <div className="ids-segment" role="group" aria-label="Display unit system">
+            <button
+              type="button"
+              className={`ids-segment-btn ${unitSystem === 'metric' ? 'ids-segment-btn-active' : ''}`}
+              onClick={() => onUnitSystemChange('metric')}
+            >
+              Metric (SI)
+            </button>
+            <button
+              type="button"
+              className={`ids-segment-btn ${unitSystem === 'imperial' ? 'ids-segment-btn-active' : ''}`}
+              onClick={() => onUnitSystemChange('imperial')}
+            >
+              Imperial (US)
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="ids-field">
-        <span className="ids-label">Explosion model</span>
+        <span className="ids-label">Consequence model</span>
         <ModelToggle value={explosionModel} onChange={handleModelChange} />
       </div>
 
@@ -143,7 +246,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       <div className="ids-field">
         <label className="ids-label" htmlFor="temp">
-          Temperature <span className="ids-range-value">{temp} °C</span>
+          Temperature <span className="ids-range-value">{formatTemp(temp, unitSystem)}</span>
         </label>
         <input id="temp" type="range" className="ids-range" min={-40} max={200} step={1} value={temp} onChange={(e) => setTemp(parseBoundedNumber(e.target.value, SIMULATION_LIMITS.temp.min, SIMULATION_LIMITS.temp.max, temp))} />
       </div>
@@ -164,7 +267,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       <div className="ids-field">
         <label className="ids-label" htmlFor="ambient">
-          Ambient temp <span className="ids-range-value">{ambientTemp} °C</span>
+          Ambient temp <span className="ids-range-value">{formatTemp(ambientTemp, unitSystem)}</span>
         </label>
         <input id="ambient" type="range" className="ids-range" min={0} max={50} step={1} value={ambientTemp} onChange={(e) => setAmbientTemp(parseBoundedNumber(e.target.value, SIMULATION_LIMITS.ambientTemp.min, SIMULATION_LIMITS.ambientTemp.max, ambientTemp))} />
       </div>
@@ -178,7 +281,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       <div className="ids-field">
         <label className="ids-label" htmlFor="wind">
-          Wind speed <span className="ids-range-value">{windSpeed} km/h</span>
+          Wind speed <span className="ids-range-value">{formatSpeed(windSpeed, unitSystem)}</span>
         </label>
         <input id="wind" type="range" className="ids-range" min={0} max={60} step={1} value={windSpeed} onChange={(e) => setWindSpeed(parseBoundedNumber(e.target.value, SIMULATION_LIMITS.windSpeed.min, SIMULATION_LIMITS.windSpeed.max, windSpeed))} />
       </div>
@@ -194,7 +297,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         Reset defaults
       </button>
 
-      <KpiBanner result={result} selectedScenario={selectedScenario} />
+      <KpiBanner result={result} selectedScenario={selectedScenario} unitSystem={unitSystem} />
     </>
   );
 };

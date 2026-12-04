@@ -8,6 +8,8 @@ export const SIMULATION_LIMITS = {
   humidity: { min: 0, max: 100 },
   windSpeed: { min: 0, max: 60 },
   windDirection: { min: 0, max: 359 },
+  lat: { min: -85, max: 85 },
+  lng: { min: -180, max: 180 },
 } as const;
 
 export function clampFiniteNumber(value: number, min: number, max: number, fallback: number): number {
@@ -21,8 +23,17 @@ export function parseBoundedNumber(
   max: number,
   fallback: number
 ): number {
-  const value = Number(rawValue);
+  const trimmed = rawValue.trim();
+  if (!trimmed) return fallback;
+  const value = Number(trimmed);
   return clampFiniteNumber(value, min, max, fallback);
+}
+
+export function normalizeCoordinates(lat: number, lng: number, fallbackLat = 22.348, fallbackLng = 69.873) {
+  return {
+    lat: Math.round(clampFiniteNumber(lat, SIMULATION_LIMITS.lat.min, SIMULATION_LIMITS.lat.max, fallbackLat) * 10000) / 10000,
+    lng: Math.round(clampFiniteNumber(lng, SIMULATION_LIMITS.lng.min, SIMULATION_LIMITS.lng.max, fallbackLng) * 10000) / 10000,
+  };
 }
 
 export function normalizeSimulationInputs(
