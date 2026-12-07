@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.0",
-    "@deck.gl/layers": "^9.4.0",
+    "@deck.gl/layers": "^9.4.2",
     "@deck.gl/react": "^9.4.0",
     "@gsap/react": "^2.1.2",
     "deck.gl": "^9.4.0",
