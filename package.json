@@ -25,7 +25,7 @@
     "@deck.gl/react": "^9.4.0",
     "@gsap/react": "^2.1.2",
     "deck.gl": "^9.4.0",
-    "gsap": "^3.15.0",
+    "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.31.0",
     "maplibre-gl": "^6.11.2",
