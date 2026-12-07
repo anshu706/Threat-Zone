@@ -20,7 +20,7 @@
     "docker:run": "docker run --rm -p 8080:8080 threat-zone:latest"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.4.0",
+    "@deck.gl/core": "^9.4.2",
     "@deck.gl/layers": "^9.4.0",
     "@deck.gl/react": "^9.4.0",
     "@gsap/react": "^2.1.2",
